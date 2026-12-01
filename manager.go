@@ -87,6 +87,7 @@ func (em *Manager) Listen(name string, listener Listener, priority ...int) {
 
 // Once register an event handler/listener. trigger once.
 func (em *Manager) Once(name string, listener Listener, priority ...int) {
+	name = goodName(name, true)
 	var listenerOnce Listener
 	listenerOnce = ListenerFunc(func(e Event) error {
 		em.RemoveListener(name, listenerOnce)
