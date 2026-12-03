@@ -86,9 +86,10 @@ func (lq *ListenerQueue) Sort() *ListenerQueue {
 	// }
 	ls := ByPriorityItems(lq.items)
 
-	// check items is sorted
+	// check items is sorted. use a stable sort, so that listeners with the
+	// same priority keep the order they were registered in.
 	if !sort.IsSorted(ls) {
-		sort.Sort(ls)
+		sort.Stable(ls)
 	}
 
 	return lq
