@@ -232,56 +232,40 @@ func (em *Manager) fireSimpleMode(ctx context.Context, name string, e Event) (er
 //   - event "db.user.add" will trigger listeners on the "db.**"
 //   - event "db.user.add" will trigger listeners on the "db.user.*"
 func (em *Manager) firePathMode(ctx context.Context, name string, e Event) (err error) {
-	// Collect the listeners of every matched pattern first, so that they can be
-	// sorted by priority as a whole. Firing them pattern by pattern would run
-	// them in map iteration order, and a High listener could be called after a
-	// Low one.
-	items := em.matchedPathListeners(name)
-	if len(items) == 0 {
-		return nil
-	}
-
-	// sort by priority before call. listeners with the same priority keep the
-	// pattern order, so the result does not depend on map iteration.
-	sort.Stable(ByPriorityItems(items))
-
-	for _, li := range items {
-		// Check context cancellation
-		if ctx != nil {
-			select {
-			case <-ctx.Done():
-				err = ctx.Err()
-				return
-			default:
-			}
-		}
-
-		err = li.Listener.Handle(e)
-		if err != nil || e.IsAborted() {
-			return
-		}
-	}
-
-	return nil
-}
-
-// matchedPathListeners collect the listeners whose pattern matches the event
-// name. The patterns are walked in name order, so listeners with the same
-// priority are always called in the same order.
-func (em *Manager) matchedPathListeners(name string) []*ListenerItem {
-	patterns := make([]string, 0, len(em.listeners))
-	for pattern := range em.listeners {
-		if pattern == name || matchNodePath(pattern, name, ".") {
-			patterns = append(patterns, pattern)
-		}
-	}
-
+	patterns, mixed := em.matchedPathPatterns(name)
 	if len(patterns) == 0 {
 		return nil
 	}
-	sort.Strings(patterns)
 
-	var items []*ListenerItem
+	// Every matched listener shares one priority: firing the patterns in name order
+	// gives the order a stable priority sort would produce, so no listener slice has
+	// to be built for them.
+	if !mixed {
+		for _, pattern := range patterns {
+			lq := em.listeners[pattern]
+			if lq == nil || lq.IsEmpty() {
+				continue
+			}
+
+			if err = em.firePathListeners(ctx, e, lq.Sort().Items()); err != nil || e.IsAborted() {
+				return err
+			}
+		}
+		return nil
+	}
+
+	// Different priorities: the listeners of every matched pattern are sorted as a
+	// whole, otherwise a High listener of one pattern could be called after a Low
+	// listener of another.
+	total := 0
+	for _, pattern := range patterns {
+		if lq := em.listeners[pattern]; lq != nil {
+			total += lq.Len()
+		}
+	}
+
+	// grow once: appending pattern by pattern reallocates the slice on every step
+	items := make([]*ListenerItem, 0, total)
 	for _, pattern := range patterns {
 		lq := em.listeners[pattern]
 		if lq == nil || lq.IsEmpty() {
@@ -289,7 +273,68 @@ func (em *Manager) matchedPathListeners(name string) []*ListenerItem {
 		}
 		items = append(items, lq.Sort().Items()...)
 	}
-	return items
+	if len(items) == 0 {
+		return nil
+	}
+
+	// sort by priority before call. listeners with the same priority keep the
+	// pattern order, so the result does not depend on map iteration.
+	if !sort.IsSorted(ByPriorityItems(items)) {
+		sort.Stable(ByPriorityItems(items))
+	}
+	return em.firePathListeners(ctx, e, items)
+}
+
+// firePathListeners call the listeners in the given order.
+func (em *Manager) firePathListeners(ctx context.Context, e Event, items []*ListenerItem) (err error) {
+	for _, li := range items {
+		// Check context cancellation
+		if ctx != nil {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			default:
+			}
+		}
+
+		if err = li.Listener.Handle(e); err != nil || e.IsAborted() {
+			return err
+		}
+	}
+	return nil
+}
+
+// matchedPathPatterns collect the patterns matching name, in name order, and
+// report whether their listeners hold more than one priority.
+func (em *Manager) matchedPathPatterns(name string) (patterns []string, mixed bool) {
+	patterns = make([]string, 0, len(em.listeners))
+
+	first, hasFirst := 0, false
+	for pattern, lq := range em.listeners {
+		if pattern != name && !matchNodePath(pattern, name, ".") {
+			continue
+		}
+
+		patterns = append(patterns, pattern)
+		if lq == nil {
+			continue
+		}
+
+		// walk the queue items: Sort() would be called again by the merge, and the
+		// interface boxing of each call costs an allocation.
+		for _, li := range lq.Items() {
+			if !hasFirst {
+				first, hasFirst = li.Priority, true
+			} else if li.Priority != first {
+				mixed = true
+			}
+		}
+	}
+
+	if len(patterns) > 1 {
+		sort.Strings(patterns)
+	}
+	return
 }
 
 /*************************************************************
