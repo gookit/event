@@ -323,7 +323,9 @@ func (em *Manager) Reset() {
 	em.ch = nil
 	em.oc = sync.Once{}
 	em.wg = sync.WaitGroup{}
+	em.errMu.Lock()
 	em.err = nil
+	em.errMu.Unlock()
 
 	em.eventFc = make(map[string]FactoryFunc)
 	em.listeners = make(map[string]*ListenerQueue)

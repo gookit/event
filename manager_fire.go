@@ -462,5 +462,8 @@ func (em *Manager) CloseWait() error {
 // Wait wait all async event done.
 func (em *Manager) Wait() error {
 	em.wg.Wait()
+
+	em.errMu.Lock()
+	defer em.errMu.Unlock()
 	return em.err
 }
