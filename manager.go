@@ -19,6 +19,8 @@ type Manager struct {
 	ch  chan Event
 	oc  sync.Once
 	err error // latest error
+	// errMu guards err, which the async consumers write
+	errMu sync.Mutex
 
 	// name of the manager
 	name string
