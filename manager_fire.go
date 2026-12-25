@@ -379,19 +379,27 @@ func (em *Manager) makeConsumers() {
 		em.wg.Add(1)
 
 		go func() {
-			defer func() {
-				if err := recover(); err != nil {
-					em.err = fmt.Errorf("async consum event error: %v", err)
-				}
-				em.wg.Done()
-			}()
+			defer em.wg.Done()
 
 			// keep running until channel closed
 			for e := range em.ch {
-				_ = em.FireEvent(e) // ignore async fire error
+				em.consumeEvent(e)
 			}
 		}()
 	}
+}
+
+// consumeEvent fires one async event. A listener panic is recorded and does not stop the consumer.
+func (em *Manager) consumeEvent(e Event) {
+	defer func() {
+		if err := recover(); err != nil {
+			em.errMu.Lock()
+			em.err = fmt.Errorf("async consum event error: %v", err)
+			em.errMu.Unlock()
+		}
+	}()
+
+	_ = em.FireEvent(e) // ignore async fire error
 }
 
 // FireBatch fire multi event at once.
@@ -454,5 +462,8 @@ func (em *Manager) CloseWait() error {
 // Wait wait all async event done.
 func (em *Manager) Wait() error {
 	em.wg.Wait()
+
+	em.errMu.Lock()
+	defer em.errMu.Unlock()
 	return em.err
 }

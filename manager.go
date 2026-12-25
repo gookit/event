@@ -19,6 +19,8 @@ type Manager struct {
 	ch  chan Event
 	oc  sync.Once
 	err error // latest error
+	// errMu guards err, which the async consumers write
+	errMu sync.Mutex
 
 	// name of the manager
 	name string
@@ -321,7 +323,9 @@ func (em *Manager) Reset() {
 	em.ch = nil
 	em.oc = sync.Once{}
 	em.wg = sync.WaitGroup{}
+	em.errMu.Lock()
 	em.err = nil
+	em.errMu.Unlock()
 
 	em.eventFc = make(map[string]FactoryFunc)
 	em.listeners = make(map[string]*ListenerQueue)
