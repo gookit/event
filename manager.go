@@ -21,6 +21,8 @@ type Manager struct {
 	err error // latest error
 	// errMu guards err, which the async consumers write
 	errMu sync.Mutex
+	// closeOnce makes sure that ch is closed only once
+	closeOnce sync.Once
 
 	// name of the manager
 	name string
@@ -304,10 +306,10 @@ func (em *Manager) RemoveListeners(name string) {
 // Clear alias of the Reset()
 func (em *Manager) Clear() { em.Reset() }
 
-// Close event channel, deny to fire new event.
+// Close event channel, deny to fire new event. Calling it again does nothing.
 func (em *Manager) Close() error {
 	if em.ch != nil {
-		close(em.ch)
+		em.closeOnce.Do(func() { close(em.ch) })
 	}
 	return nil
 }
@@ -322,6 +324,7 @@ func (em *Manager) Reset() {
 	// reset all
 	em.ch = nil
 	em.oc = sync.Once{}
+	em.closeOnce = sync.Once{}
 	em.wg = sync.WaitGroup{}
 	em.errMu.Lock()
 	em.err = nil
