@@ -3,6 +3,7 @@ package event
 import (
 	"reflect"
 	"sync"
+	"sync/atomic"
 )
 
 const (
@@ -92,8 +93,13 @@ func (em *Manager) Listen(name string, listener Listener, priority ...int) {
 // Once register an event handler/listener. trigger once.
 func (em *Manager) Once(name string, listener Listener, priority ...int) {
 	name = goodName(name, true)
+	var called atomic.Bool
 	var listenerOnce Listener
 	listenerOnce = ListenerFunc(func(e Event) error {
+		// An outer dispatch may still hold this listener after a nested fire removes it.
+		if called.Swap(true) {
+			return nil
+		}
 		em.RemoveListener(name, listenerOnce)
 		return listener.Handle(e)
 	})
