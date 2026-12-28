@@ -50,3 +50,23 @@ func TestOnce_packageWrapper(t *testing.T) {
 	event.MustFire("wrapped.finished", nil)
 	assert.Eq(t, 1, calls)
 }
+
+func TestManager_Once_nestedFire(t *testing.T) {
+	for _, mode := range []uint8{event.ModeSimple, event.ModePath} {
+		em := event.NewManager("nested")
+		em.MatchMode = mode
+		em.Once("evt", event.ListenerFunc(func(event.Event) error {
+			em.MustFire("evt", event.M{"source": "inner"})
+			return nil
+		}), event.High)
+
+		var calls []any
+		em.Once("evt", event.ListenerFunc(func(e event.Event) error {
+			calls = append(calls, e.Get("source"))
+			return nil
+		}))
+
+		em.MustFire("evt", event.M{"source": "outer"})
+		assert.Eq(t, []any{"inner"}, calls, "mode %d", mode)
+	}
+}
