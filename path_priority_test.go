@@ -76,3 +76,29 @@ func TestManager_FirePathMode_abort(t *testing.T) {
 	em.MustFire("app.db.create", nil)
 	assert.Eq(t, []string{"first"}, got)
 }
+
+func TestManager_FirePathMode_literalAndWildcard(t *testing.T) {
+	em := event.NewManager("shop", event.UsePathMode)
+	var got []string
+	for _, name := range []string{"order.paid", "order.created", "order.*", "**.paid"} {
+		pattern := name
+		em.On(pattern, event.ListenerFunc(func(event.Event) error {
+			got = append(got, pattern)
+			return nil
+		}))
+	}
+	err, _ := em.Fire("order.paid", nil)
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"**.paid", "order.*", "order.paid"}, got)
+}
+
+func TestManager_FirePathMode_slashInEventName(t *testing.T) {
+	em := event.NewManager("shop", event.UsePathMode)
+	called := false
+	em.On("order.paid", event.ListenerFunc(func(event.Event) error {
+		called = true
+		return nil
+	}))
+	assert.NoError(t, em.FireEvent(event.New("order/paid", nil)))
+	assert.True(t, called)
+}
