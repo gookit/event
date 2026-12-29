@@ -47,3 +47,21 @@ func BenchmarkManager_Fire_wildcard(b *testing.B) {
 		_, _ = em.Fire("app.up", nil)
 	}
 }
+
+func BenchmarkManager_Fire_path(b *testing.B) {
+	em := event.NewManager("shop", event.UsePathMode)
+	listener := event.ListenerFunc(func(event.Event) error { return nil })
+	for _, name := range []string{
+		"order.created", "order.paid", "order.cancelled", "order.shipped",
+		"user.created", "user.updated", "cart.updated", "payment.failed",
+		"order.*", "*",
+	} {
+		em.On(name, listener)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_, _ = em.Fire("order.paid", nil)
+	}
+}

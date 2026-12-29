@@ -27,6 +27,12 @@ func matchNodePath(pattern, s string, sep string) bool {
 		return strings.HasPrefix(s, pattern[:len(pattern)-2])
 	}
 
+	// Literal names need no glob matching. Keep the path conversion for
+	// slashes, which can occur when callers supply an Event directly.
+	if !strings.ContainsAny(pattern, "*?[\\/") && !strings.Contains(s, "/") {
+		return pattern == s
+	}
+
 	// eg: "eve.some.*.*" -> match "eve.some.thing.run" "eve.some.thing.do"
 	pattern = strings.Replace(pattern, sep, "/", -1)
 	s = strings.Replace(s, sep, "/", -1)
