@@ -20,7 +20,10 @@ func matchNodePath(pattern, s string, sep string) bool {
 		return true
 	}
 
-	if i := strings.Index(pattern, AllNode); i >= 0 {
+	i := strings.Index(pattern, AllNode)
+	mixed := i >= 0 && (i == 0 || i == len(pattern)-2) &&
+		strings.Count(pattern, AnyNode) > 2 && strings.LastIndex(pattern, AllNode) == i
+	if i >= 0 && !mixed {
 		if i == 0 { // at start
 			return strings.HasSuffix(s, pattern[2:])
 		}
@@ -36,6 +39,13 @@ func matchNodePath(pattern, s string, sep string) bool {
 	// eg: "eve.some.*.*" -> match "eve.some.thing.run" "eve.some.thing.do"
 	pattern = strings.Replace(pattern, sep, "/", -1)
 	s = strings.Replace(s, sep, "/", -1)
+	if mixed {
+		// path.Match treats ** like *. Expand it to cover the extra segments
+		// so each single star still matches only within its own segment.
+		if extra := strings.Count(s, "/") - strings.Count(pattern, "/"); extra > 0 {
+			pattern = strings.Replace(pattern, AllNode, AnyNode+strings.Repeat("/*", extra), 1)
+		}
+	}
 	ok, err := path.Match(pattern, s)
 	if err != nil {
 		ok = false
