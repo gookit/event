@@ -102,3 +102,28 @@ func TestManager_FirePathMode_slashInEventName(t *testing.T) {
 	assert.NoError(t, em.FireEvent(event.New("order/paid", nil)))
 	assert.True(t, called)
 }
+
+func TestManager_FirePathMode_mixedWildcards(t *testing.T) {
+	for _, tt := range []struct {
+		pattern string
+		match   string
+		miss    string
+	}{
+		{"app.*.**", "app.eu.create", "app.eu"},
+		{"app.*.db.**", "app.eu.db.user.create", "app.eu.west.db.user.create"},
+		{"**.db.*.create", "app.eu.db.user.create", "app.eu.db.user.role.create"},
+	} {
+		t.Run(tt.pattern, func(t *testing.T) {
+			em := event.NewManager("mixed", event.UsePathMode)
+			var got []string
+			em.On(tt.pattern, event.ListenerFunc(func(e event.Event) error {
+				got = append(got, e.Name())
+				return nil
+			}))
+
+			em.MustFire(tt.match, nil)
+			em.MustFire(tt.miss, nil)
+			assert.Equal(t, []string{tt.match}, got)
+		})
+	}
+}
