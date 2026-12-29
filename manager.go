@@ -238,9 +238,15 @@ func (em *Manager) newBasicEvent(name string, data M) *BasicEvent {
 	return &cp
 }
 
+// listenerKey uses the same aliases as On without panicking on invalid lookups.
+func listenerKey(name string) string {
+	key, _ := goodNameOrErr(name, true)
+	return key
+}
+
 // HasListeners check has direct listeners for the event name.
 func (em *Manager) HasListeners(name string) bool {
-	_, ok := em.listenedNames[name]
+	_, ok := em.listenedNames[listenerKey(name)]
 	return ok
 }
 
@@ -249,12 +255,12 @@ func (em *Manager) Listeners() map[string]*ListenerQueue { return em.listeners }
 
 // ListenersByName get listeners by given event name
 func (em *Manager) ListenersByName(name string) *ListenerQueue {
-	return em.listeners[name]
+	return em.listeners[listenerKey(name)]
 }
 
 // ListenersCount get listeners number for the event name.
 func (em *Manager) ListenersCount(name string) int {
-	if lq, ok := em.listeners[name]; ok {
+	if lq := em.ListenersByName(name); lq != nil {
 		return lq.Len()
 	}
 	return 0
@@ -273,6 +279,7 @@ func (em *Manager) ListenedNames() map[string]int {
 //	RemoveListener("name", listener) // limit event name.
 func (em *Manager) RemoveListener(name string, listener Listener) {
 	if name != "" {
+		name = listenerKey(name)
 		if lq, ok := em.listeners[name]; ok {
 			lq.Remove(listener)
 
@@ -299,6 +306,7 @@ func (em *Manager) RemoveListener(name string, listener Listener) {
 
 // RemoveListeners remove listeners by given name
 func (em *Manager) RemoveListeners(name string) {
+	name = listenerKey(name)
 	_, ok := em.listenedNames[name]
 	if ok {
 		em.listeners[name].Clear()
