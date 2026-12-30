@@ -89,7 +89,11 @@ func (lq *ListenerQueue) Sort() *ListenerQueue {
 	// check items is sorted. use a stable sort, so that listeners with the
 	// same priority keep the order they were registered in.
 	if !sort.IsSorted(ls) {
-		sort.Stable(ls)
+		// sort a copy: a running dispatch may still range over the current items.
+		items := make([]*ListenerItem, len(ls))
+		copy(items, ls)
+		sort.Stable(ByPriorityItems(items))
+		lq.items = items
 	}
 
 	return lq
