@@ -74,6 +74,12 @@ func goodNameOrErr(name string, isReg bool) (string, error) {
 
 	// on add listener
 	if isReg {
+		// "**" is only supported at the beginning or end of a pattern.
+		// A middle segment such as "app.**.create" would register fine
+		// but never match, so reject it instead of failing silently.
+		if strings.Contains(name, "."+AllNode+".") {
+			return name, errors.New(`event: "**" can only be used at the beginning or end of the name: ` + name)
+		}
 		if name == AllNode || name == Wildcard {
 			return Wildcard, nil
 		}
