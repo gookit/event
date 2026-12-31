@@ -391,3 +391,24 @@ func TestManager_Once(t *testing.T) {
 	em.Trigger("evt1", nil)
 	assert.False(t, em.HasListeners("evt1"))
 }
+
+func TestManager_EventNameLookup(t *testing.T) {
+	em := event.NewManager("lookup")
+	const name = " job.started\t"
+	registered := event.New("job.started", nil)
+	assert.NoErr(t, em.AddEventFc(name, func() event.Event {
+		return registered
+	}))
+
+	assert.True(t, em.HasEvent(name))
+	got, ok := em.GetEvent(name)
+	if !ok || got != registered {
+		t.Error("GetEvent missed the registered factory")
+	}
+
+	em.RemoveEvent(name)
+	assert.False(t, em.HasEvent("job.started"))
+	if em.MustFire("job.started", nil) == registered {
+		t.Error("Fire still used the removed factory")
+	}
+}

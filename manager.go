@@ -2,6 +2,7 @@ package event
 
 import (
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -203,7 +204,7 @@ func (em *Manager) addEventFc(name string, fc FactoryFunc) {
 
 // GetEvent get a pre-defined event instance by name
 func (em *Manager) GetEvent(name string) (e Event, ok bool) {
-	fc, ok := em.eventFc[name]
+	fc, ok := em.eventFc[strings.TrimSpace(name)]
 	if ok {
 		return fc(), true
 	}
@@ -212,13 +213,13 @@ func (em *Manager) GetEvent(name string) (e Event, ok bool) {
 
 // HasEvent has pre-defined event check
 func (em *Manager) HasEvent(name string) bool {
-	_, ok := em.eventFc[name]
+	_, ok := em.eventFc[strings.TrimSpace(name)]
 	return ok
 }
 
 // RemoveEvent delete pre-define Event by name
 func (em *Manager) RemoveEvent(name string) {
-	delete(em.eventFc, name)
+	delete(em.eventFc, strings.TrimSpace(name))
 }
 
 // RemoveEvents remove all registered events
