@@ -109,17 +109,26 @@ func (lq *ListenerQueue) Remove(listener Listener) {
 	// unsafe.Pointer(listener)
 	ptrVal := getListenCompareKey(listener)
 
-	var newItems []*ListenerItem
-	for _, li := range lq.items {
-		liPtrVal := getListenCompareKey(li.Listener)
-		if liPtrVal == ptrVal {
+	for i, li := range lq.items {
+		if getListenCompareKey(li.Listener) != ptrVal {
 			continue
 		}
 
-		newItems = append(newItems, li)
+		// Copy only on the first match. A running dispatch may still be
+		// iterating over the original slice.
+		newItems := make([]*ListenerItem, i, len(lq.items)-1)
+		copy(newItems, lq.items[:i])
+		for _, item := range lq.items[i+1:] {
+			if getListenCompareKey(item.Listener) != ptrVal {
+				newItems = append(newItems, item)
+			}
+		}
+		if len(newItems) == 0 {
+			newItems = nil
+		}
+		lq.items = newItems
+		return
 	}
-
-	lq.items = newItems
 }
 
 // Clear all listeners

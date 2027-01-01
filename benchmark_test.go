@@ -65,3 +65,19 @@ func BenchmarkManager_Fire_path(b *testing.B) {
 		_, _ = em.Fire("order.paid", nil)
 	}
 }
+
+func BenchmarkManager_RemoveListenerMiss(b *testing.B) {
+	em := event.NewManager("test")
+	for _, name := range []string{"one", "two", "three", "four"} {
+		for i := 0; i < 8; i++ {
+			em.On(name, event.ListenerFunc(func(event.Event) error { return nil }))
+		}
+	}
+	missing := event.ListenerFunc(func(event.Event) error { return nil })
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		em.RemoveListener("", missing)
+	}
+}
