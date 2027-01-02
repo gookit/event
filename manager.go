@@ -157,7 +157,9 @@ func (em *Manager) addListenerItem(name string, li *ListenerItem) {
 
 	// exists, append it.
 	if lq, ok := em.listeners[name]; ok {
-		lq.Push(li)
+		// sort on register, so that firing only reads the queue and the async
+		// consumers don't sort it at the same time.
+		lq.Push(li).Sort()
 	} else { // first add.
 		em.listenedNames[name] = 1
 		em.listeners[name] = (&ListenerQueue{}).Push(li)
