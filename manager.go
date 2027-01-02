@@ -17,7 +17,8 @@ type Manager struct {
 	Options
 	sync.Mutex
 
-	wg  sync.WaitGroup
+	// wg counts the consumers of the current ch. nil until the first async fire
+	wg  *sync.WaitGroup
 	ch  chan Event
 	oc  sync.Once
 	err error // latest error
@@ -342,7 +343,8 @@ func (em *Manager) Reset() {
 	em.ch = nil
 	em.oc = sync.Once{}
 	em.closeOnce = sync.Once{}
-	em.wg = sync.WaitGroup{}
+	// consumers that still run keep their own channel and wait group
+	em.wg = nil
 	em.errMu.Lock()
 	em.err = nil
 	em.errMu.Unlock()
