@@ -148,3 +148,26 @@ func testFuncCalc2(_ Event) error {
 }
 
 // /
+
+func TestRemoveListenerKeepsUnmatchedQueues(t *testing.T) {
+	em := NewManager("test")
+	keep := &testListenerCalc{bind: 1}
+	remove := &testListenerCalc{bind: 2}
+	em.On("other", keep)
+	em.On("target", remove)
+	em.On("target", keep)
+	em.On("target", remove)
+	other := em.ListenersByName("other").Items()
+	running := em.ListenersByName("target").Items()
+
+	em.RemoveListener("", remove)
+
+	if &other[0] != &em.ListenersByName("other").Items()[0] {
+		t.Error("rebuilt an unrelated listener queue")
+	}
+	assert.Equal(t, 1, em.ListenersCount("target"))
+	assert.Same(t, keep, em.ListenersByName("target").Items()[0].Listener)
+	assert.Same(t, remove, running[0].Listener)
+	assert.Same(t, keep, running[1].Listener)
+	assert.Same(t, remove, running[2].Listener)
+}
