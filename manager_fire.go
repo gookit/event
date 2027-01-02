@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/gookit/goutil/x/basefn"
 )
@@ -372,17 +373,19 @@ func (em *Manager) makeConsumers() {
 		em.ChannelSize = defaultChannelSize
 	}
 
-	em.ch = make(chan Event, em.ChannelSize)
+	// Reset() replaces em.ch and em.wg, so the consumers must not read them again.
+	ch, wg := make(chan Event, em.ChannelSize), &sync.WaitGroup{}
+	em.ch, em.wg = ch, wg
 
 	// make event consumers
 	for i := 0; i < em.ConsumerNum; i++ {
-		em.wg.Add(1)
+		wg.Add(1)
 
 		go func() {
-			defer em.wg.Done()
+			defer wg.Done()
 
 			// keep running until channel closed
-			for e := range em.ch {
+			for e := range ch {
 				em.consumeEvent(e)
 			}
 		}()
@@ -461,7 +464,9 @@ func (em *Manager) CloseWait() error {
 
 // Wait wait all async event done.
 func (em *Manager) Wait() error {
-	em.wg.Wait()
+	if em.wg != nil {
+		em.wg.Wait()
+	}
 
 	em.errMu.Lock()
 	defer em.errMu.Unlock()
